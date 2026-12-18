@@ -1,0 +1,24 @@
+$ErrorActionPreference = 'Stop'
+$work = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $work | Out-Null
+Push-Location $work
+try {
+    python -m venv env
+    if ($LASTEXITCODE) { throw "Python 3.12 x64 required" }
+    $py = Join-Path $work 'env\Scripts\python.exe'
+    & $py -m pip install ziglang==0.13.0
+    if ($LASTEXITCODE) { throw "Zig install failed" }
+    Invoke-WebRequest 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip' -OutFile python.zip
+    if ((Get-FileHash python.zip).Hash -ne '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3') { throw 'Invalid Python archive' }
+    & $py -m pip download --only-binary=:all: --no-deps -r "$PSScriptRoot\requirements.txt" -d wheels
+    if ($LASTEXITCODE) { throw "Wheel download failed" }
+    mkdir win | Out-Null
+    & $py -m ziglang cc -target x86_64-windows-gnu -Os -s '-Wl,--subsystem,windows' "$PSScriptRoot\launcher.c" -o win/SAR.exe
+    if ($LASTEXITCODE) { throw "Compile failed" }
+    & $py "$PSScriptRoot\pack.py"
+    if ($LASTEXITCODE) { throw "Packaging failed" }
+    & .\win\runtime\python.exe -c "from app import QApplication,Dashboard; a=QApplication([]); w=Dashboard(); w.close(); from engine import Detector; Detector()"
+    if ($LASTEXITCODE) { throw "Smoke test failed" }
+    & $py -m zipfile -c "$PSScriptRoot\SAR-Windows-x64.zip" win
+    if ($LASTEXITCODE) { throw "Zip failed" }
+} finally { Pop-Location }

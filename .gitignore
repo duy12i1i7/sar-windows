@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+*.spec
+preview.png
+SAR-Windows-x64.zip
