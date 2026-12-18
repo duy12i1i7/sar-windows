@@ -23,7 +23,7 @@ jobs:
       - name: Package and smoke test
         shell: pwsh
         run: ./build.ps1
-      - name: Verify native launch and both React layouts in Edge
+      - name: Verify automatic three-camera playback in Edge
         shell: pwsh
         run: |
           python -m zipfile -e SAR-Windows-x64.zip check
@@ -40,13 +40,14 @@ jobs:
           }
           if (!$window) { throw 'Dashboard did not open' }
           $window | ForEach-Object { $_.CloseMainWindow() }
-          node dashboard/test.cjs check/win/runtime/python.exe check/win videos
+          node dashboard/test.cjs check/win/runtime/python.exe check/win/runtime
           if ($LASTEXITCODE) { throw 'Video test failed' }
+          python -m zipfile -e SAR-Windows-x64.zip release
       - uses: actions/upload-artifact@v4
         with:
-          name: SAR-Windows-React
-          path: SAR-Windows-x64.zip
-          compression-level: 0
+          name: SAR-3CAM
+          path: release/win/
+          compression-level: 6
       - uses: actions/upload-artifact@v4
         if: always()
         with:

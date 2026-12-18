@@ -1,7 +1,7 @@
 import React,{useEffect,useState,useRef,useLayoutEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Battery,BatteryWarning,Wifi,Activity,Radio,Crosshair,Users,ShieldAlert,Cpu,Server,Navigation,FolderOpen,Play,Pause,RotateCcw,Maximize} from 'lucide-react'
-import {feeds,load,play,current,start} from './player'
+import {Battery,BatteryWarning,Wifi,Activity,Radio,Crosshair,ShieldAlert,Cpu,Server,Navigation} from 'lucide-react'
+import {feeds,toggle,current,start} from './player'
 import '@fontsource/inter/latin-400.css'
 import '@fontsource/inter/vietnamese-400.css'
 import '@fontsource/inter/latin-600.css'
@@ -59,19 +59,6 @@ function DemoRadar({ det, index, select }) {
   );
 }
 
-/** Ô cảnh báo nhỏ gọn. variant: grey (chưa) | accent (có người) | safe (an toàn) | danger (cháy). */
-/** Một dòng cảnh báo gọn, dùng bên trong khung trạng thái chung (không còn là ô riêng). */
-function AlertRow({ bodyIcon, variant, statusText, subText }) {
-  return (
-    <div className={`alert-row r-${variant}`}>
-      <div className={`alert-icon a-${variant}`}>{bodyIcon}</div>
-      <div>
-        <div className={`alert-status s-${variant}`}>{statusText}</div>
-        <div className="alert-subtext">{subText}</div>
-      </div>
-    </div>
-  );
-}
 function DronePanel({ title, battery, alt, pitch, roll, warning = false, linkDown = null, wifiPercent = null, wifiRssi = null, children }) {
   return (
     <div className="panel" style={{ borderColor: warning ? 'var(--warning)' : 'var(--panel-border)' }}>
@@ -124,23 +111,13 @@ function SysRow({ icon, label, ok, text }) {
 
 const didLoad = f => f.video.readyState>=2 && !f.error
 const stamp = t => [Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
-function Picker({count,onFiles,children}){
-  return <label className="pick">{children}
-    <input type="file" multiple={count>1} accept="video/*,.mkv,.mov" onChange={e=>{
-      const files=Array.from(e.target.files)
-      e.target.value=''
-      if(files.length!==count) return alert('Chọn đúng '+count+' video.')
-      onFiles(files)
-    }}/>
-  </label>
-}
 function Source({index,setIndex,count,label}){
   return <select aria-label={label} value={index} onChange={e=>setIndex(+e.target.value)}>
     {feeds.slice(0,count).map(f=><option key={f.id} value={f.id}>D{f.id+1}</option>)}
   </select>
 }
 
-function Camera({id,title,onFiles,crosshair}){
+function Camera({id,title,crosshair}){
   const feed=feeds[id], ref=useRef()
   useLayoutEffect(()=>{
     const v=feed.video
@@ -152,23 +129,20 @@ function Camera({id,title,onFiles,crosshair}){
     <div className="panel-header floating">{title}</div>
     <div className="video-container" ref={ref}/>
     {ready && crosshair && <div className="crosshair"/>}
-    <div className={ready?'choose corner':'choose'}>
-      <Picker count={1} onFiles={files=>onFiles(files,id)}><FolderOpen size={15}/>{ready?'Đổi tệp':'Chọn video'}</Picker>
-      {feed.error && <small>{feed.error}</small>}
-    </div>
+    {!ready && <div className="empty">{feed.error || "Đang mở videos/"+feed.name}</div>}
     {ready && <div className="timeline"><span>{feed.name}</span>{stamp(feed.video.currentTime)} / {stamp(feed.video.duration)}</div>}
   </div>
 }
 
 // Keep the AI snapshot and its annotations on the exact same sampled frame.
-function DetectionBox({id,large=false}){
+function DetectionBox({id}){
   const feed=feeds[id], result=current(feed), ref=useRef()
   useLayoutEffect(()=>{
     ref.current.replaceChildren(...(result?[result.snapshot]:[]))
   },[result])
-  return <div className={'detection-item'+(large?' large':'')} data-camera={id+1}>
+  return <div className="detection-item" data-camera={id+1}>
     <div className="snapshot" ref={ref}/>
-    {!result && <div className="empty">D{id+1} — {feed.error?'LỖI VIDEO':feed.name?'CHỜ AI':'CHƯA CHỌN NGUỒN'}</div>}
+    {!result && <div className="empty">D{id+1} — {feed.error?'LỖI VIDEO':'CHỜ AI'}</div>}
     {result && <div className={'det-label'+(result.count?' found':'')}>
       {result.count?'NGƯỜI ×'+result.count:'KHÔNG PHÁT HIỆN'} — D{id+1}</div>}
   </div>
@@ -207,21 +181,21 @@ function GroundStation(){
 
 function Telemetry({id,children}){
   const f=feeds[id]
-  return <DronePanel title={'DRONE '+(id+1)+' · '+(f.name||'CHƯA CHỌN NGUỒN')}
+  return <DronePanel title={'DRONE '+(id+1)+' · '+(f.name)}
     alt="—" pitch="—" roll="—">{children}</DronePanel>
 }
 
 // sar-system @ 1b176278: three feeds, station monitor, AI sidebar and footer.
-function Three({onFiles,index,setIndex,failed}){
+function Three({index,setIndex,failed}){
   return <div className="dashboard">
     <div className="main-view">
       <div className="top-row">
-        <Camera id={0} title="LIVE FEED 1" onFiles={onFiles} crosshair/>
+        <Camera id={0} title="LIVE FEED 1" crosshair/>
         <Radar {...{index,setIndex}} count={3}/>
       </div>
       <div className="middle-row">
-        <Camera id={1} title="LIVE FEED 2" onFiles={onFiles}/>
-        <Camera id={2} title="LIVE FEED 3" onFiles={onFiles}/>
+        <Camera id={1} title="LIVE FEED 2"/>
+        <Camera id={2} title="LIVE FEED 3"/>
         <GroundStation/>
       </div>
     </div>
@@ -247,74 +221,20 @@ function Three({onFiles,index,setIndex,failed}){
   </div>
 }
 
-// sar-system @ 1e46bac2: original two-row demo. AI and radar follow the same source.
-function Two({onFiles,index,setIndex}){
-  return <div className="dash2">
-    <div className="videos">
-      <Camera id={0} title="LIVE FEED — DRONE 1" onFiles={onFiles} crosshair/>
-      <div className="panel vid-panel">
-        <div className="panel-header floating ai">PHÁT HIỆN AI — DRONE {index+1}</div>
-        <div className="corner"><Source {...{index,setIndex}} count={2} label="Nguồn AI"/></div>
-        <DetectionBox id={index} large/>
-      </div>
-    </div>
-    <div className="bottom">
-      <Radar {...{index,setIndex}} count={2}/>
-      <Telemetry id={index}>
-        <div className="alert-rows">
-          {feeds.slice(0,2).map(f=>{
-            const r=current(f)
-            return <AlertRow key={f.id} bodyIcon={<Users size={22}/>} variant={r?.count?'accent':'grey'}
-              statusText={'D'+(f.id+1)+' · '+(r?r.count+' NGƯỜI':'—')}
-              subText={r?'Khung hình '+stamp(r.at):f.error?'Lỗi video':'Chờ dữ liệu AI'}/>
-          })}
-        </div>
-      </Telemetry>
-      <Camera id={1} title="LIVE FEED — DRONE 2" onFiles={onFiles} crosshair/>
-    </div>
-  </div>
-}
-
 function App(){
-  const [count,setCount]=useState(3), active=useRef(3)
-  const [index,setIndex]=useState(0), [loop,setLoop]=useState(true)
+  const [index,setIndex]=useState(0)
   const [failed,setFailed]=useState(false), [,render]=useState(0)
-  const redraw=()=>render(n=>n+1)
-  const visible=feeds.slice(0,count)
-  const playing=visible.some(f=>!f.video.paused)
-  const pause=()=>visible.forEach(f=>f.video.pause())
-  const resume=()=>visible.forEach(play)
-  const toggle=()=>{if(playing) pause(); else resume(); redraw()}
-  const restart=()=>{visible.forEach(f=>{if(didLoad(f)){f.video.currentTime=0;f.result=null;f.generation++}});resume();redraw()}
-  const onFiles=(files,base=0)=>{files.forEach((file,i)=>load(feeds[base+i],file));resume();redraw()}
-  function switchTo(n){
-    if(n===count) return
-    active.current=n
-    if(n===2) feeds[2].video.pause()
-    setIndex(i=>i<n?i:0)
-    setCount(n)
-    // Reattaching an HTML video can pause it, so resume after the layout commit.
-    if(playing) requestAnimationFrame(()=>feeds.slice(0,n).forEach(play))
-  }
-  useEffect(()=>start(active,error=>{setFailed(error);redraw()}),[])
+  useEffect(()=>start(error=>{setFailed(error);render(n=>n+1)}),[])
   useEffect(()=>{
-    const key=e=>{if(e.code==='Space' && !e.repeat && !['INPUT','SELECT'].includes(e.target.tagName)){e.preventDefault();toggle()}}
+    const key=e=>{
+      if(e.code==='Space' && !e.repeat && e.target.tagName!=='SELECT'){
+        e.preventDefault()
+        toggle()
+      }
+    }
     window.addEventListener('keydown',key)
     return ()=>window.removeEventListener('keydown',key)
-  })
-  const Layout=count===2?Two:Three
-  return <>
-    <nav>
-      <strong>SAR</strong>
-      {[2,3].map(n=><button key={n} aria-pressed={n===count} onClick={()=>switchTo(n)}>{n} CAM</button>)}
-      <div className="mode">{failed?'Lỗi nhận diện · Mở lại SAR':'YOLO26n · CPU'}</div>
-      <Picker count={count} onFiles={onFiles}><FolderOpen size={16}/>Mở {count} video</Picker>
-      <button onClick={toggle}>{playing?<Pause size={14}/>:<Play size={14}/>}{playing?'Tạm dừng':'Phát'}</button>
-      <button onClick={restart}><RotateCcw size={14}/>Phát lại</button>
-      <label><input type="checkbox" checked={loop} onChange={e=>{setLoop(e.target.checked);feeds.forEach(f=>f.video.loop=e.target.checked)}}/> Lặp</label>
-      <button title="Toàn màn hình" onClick={()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}><Maximize size={15}/></button>
-    </nav>
-    <Layout {...{onFiles,index,setIndex,failed}}/>
-  </>
+  },[])
+  return <Three {...{index,setIndex,failed}}/>
 }
 createRoot(document.getElementById('root')).render(<App/>)

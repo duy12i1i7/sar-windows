@@ -1,6 +1,6 @@
 #include <windows.h>
 int WINAPI WinMain(HINSTANCE self, HINSTANCE prev, LPSTR args, int show) {
-    wchar_t dir[MAX_PATH], cmd[]=L"runtime\\pythonw.exe app.py";
+    wchar_t dir[MAX_PATH], cmd[]=L"runtime\\pythonw.exe runtime\\app.py";
     DWORD n=GetModuleFileNameW(NULL,dir,MAX_PATH);
     while(n && dir[n-1]!=L'\\') --n;
     dir[n]=0;

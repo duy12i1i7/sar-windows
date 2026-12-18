@@ -1,29 +1,44 @@
-// Persistent players keep their positions when React switches layouts.
+// Fixed slots match the videos directory next to SAR.exe.
 export const feeds = [0,1,2].map(id => {
   const video = document.createElement('video')
   video.muted = true
   video.loop = true
   video.playsInline = true
-  const feed = {id,video,name:'',generation:0,result:null,error:''}
-  video.onerror = () => { feed.error='Không đọc được tệp. Thử MP4 H.264 hoặc WebM.'; feed.result=null }
+  const feed = {id,video,name:(id+1)+'.mp4',generation:0,result:null,error:''}
+  video.onerror = () => {
+    feed.error='Không đọc được videos/'+feed.name+' · Dùng MP4 H.264'
+    feed.result=null
+  }
   return feed
 })
 
-export function load(feed, file) {
-  if(!file) return
-  const v = feed.video
-  v.pause()
-  if(v.src) URL.revokeObjectURL(v.src)
-  Object.assign(feed,{name:file.name,error:'',result:null,generation:feed.generation+1})
-  v.src = URL.createObjectURL(file)
+let paused = false
+function play(feed) {
+  if(!paused && feed.video.src && !feed.error) feed.video.play().catch(e=>{
+    if(e.name!=='AbortError') feed.error='Không phát được videos/'+feed.name+' · Dùng MP4 H.264'
+  })
 }
 
-export function play(feed) {
-  const generation=feed.generation
-  if(feed.name && !feed.error) feed.video.play().catch(e=>{
-    if(e.name!=='AbortError' && feed.generation===generation)
-      feed.error='Không phát được video. Thử MP4 H.264 hoặc WebM.'
-  })
+export function toggle() {
+  paused=!paused
+  for(const feed of feeds) paused ? feed.video.pause() : play(feed)
+}
+
+async function open(feed) {
+  try {
+    const file=await fetch(feed.name,{method:'HEAD'})
+    if(!file.ok) {
+      feed.error='Chờ tệp videos/'+feed.name
+      return
+    }
+    feed.generation++
+    feed.error=''
+    feed.result=null
+    feed.video.src=feed.name
+    play(feed)
+  } catch {
+    feed.error='Không thể mở videos/'+feed.name
+  }
 }
 
 export function current(feed){
@@ -67,8 +82,12 @@ async function detect(feed) {
 }
 
 // Only one inference in flight. Never queue decoded video frames.
-export function start(active,refresh) {
+export function start(refresh) {
   let stopped=false, timer
+  feeds.forEach(open)
+  const retry=setInterval(()=>{
+    for(const f of feeds) if(f.error) open(f)
+  },4000)
   const ping=()=>fetch('ping',{method:'POST'}).catch(()=>refresh(true))
   const close=()=>navigator.sendBeacon('closed','')
   window.addEventListener('pagehide',close)
@@ -77,7 +96,7 @@ export function start(active,refresh) {
   async function round(){
     const start=performance.now()
     try {
-      for(const feed of feeds.slice(0,active.current)){
+      for(const feed of feeds){
         if(stopped) return
         await detect(feed)
       }
@@ -86,5 +105,5 @@ export function start(active,refresh) {
     if(!stopped) timer=setTimeout(round,Math.max(8,160-performance.now()+start))
   }
   round()
-  return ()=>{stopped=true;window.removeEventListener("pagehide",close);clearTimeout(timer);clearInterval(pulse)}
+  return ()=>{stopped=true;window.removeEventListener("pagehide",close);clearTimeout(timer);clearInterval(pulse);clearInterval(retry)}
 }

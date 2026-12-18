@@ -1,15 +1,14 @@
-# SAR Windows · 2 CAM / 3 CAM
+# SAR Windows · 3 CAM
 
-Bản phát lại video ngoại tuyến cho Windows 10/11 x64. Giữ hai giao diện React từ [sar-system](https://github.com/duy12i1i7/sar-system) và dùng duy nhất YOLO26n COCO trên CPU.
+1. Tải **SAR-3CAM** từ [GitHub Actions](https://github.com/duy12i1i7/sar-windows/actions/workflows/windows.yml) và giải nén một lần.
+2. Chép ba video vào thư mục **videos** cạnh **SAR.exe**, đặt tên **1.mp4**, **2.mp4**, **3.mp4** lần lượt cho D1, D2, D3.
+3. Nhấp đúp **SAR.exe**. Ứng dụng tự phát, nhận diện người bằng YOLO26n và tự lặp từng video.
 
-## Chạy bản đóng gói
+Dùng MP4 H.264 trên Windows 10/11 x64 có Edge hoặc Chrome. Giữ nguyên thư mục runtime. Không cần cài Python, Node.js hay GPU. Ứng dụng chưa ký số.
 
-Tải **SAR-Windows-React** trong [Actions](https://github.com/duy12i1i7/sar-windows/actions/workflows/windows.yml). Giải nén cả ZIP bên ngoài và SAR-Windows-x64.zip bên trong. Mở **win/SAR.exe**, giữ các tệp đi kèm cùng thư mục. Cần Microsoft Edge hoặc Google Chrome. Không cần cài Python, Node.js hay GPU để sử dụng. Ứng dụng chưa ký số.
+Nếu thiếu tệp, ô tương ứng chờ và tự thử lại sau mỗi 4 giây. Các video còn lại vẫn chạy. Đóng ứng dụng trước khi thay video đang phát. Nhấn Space để tạm dừng hoặc tiếp tục. Các video tắt tiếng và phát theo tốc độ riêng.
 
-- **3 CAM** mặc định, theo [bố cục ban đầu](https://github.com/duy12i1i7/sar-system/blob/1b176278/ground-station/dashboard/src/App.jsx). Mở 3 video cùng lúc hoặc chọn riêng từng ô. D1, D2, D3 có khung AI riêng bên phải. GROUND STATION CAM hiển thị lại một trong ba nguồn, không cần video thứ tư.
-- **2 CAM** theo [bản hai drone](https://github.com/duy12i1i7/sar-system/blob/1e46bac2/ground-station/dashboard/src/App.jsx). Hai video và một khung AI lớn. Chọn D1/D2 trên radar hoặc khung AI để đổi nguồn xem. Cả hai video vẫn được nhận diện. Khi đổi chế độ, D1/D2 giữ vị trí và D3 tạm dừng trong chế độ hai camera.
-- **Space** phát hoặc tạm dừng. **Phát lại** đưa các video đang hiển thị về đầu. **Lặp** áp dụng riêng từng video. Dùng biểu tượng góc phải để xem toàn màn hình.
-- Ưu tiên MP4 H.264 hoặc WebM. Codec phụ thuộc trình duyệt. Video tắt tiếng, không đồng bộ chính xác theo từng khung. Có thể gán nguồn bằng nút Đổi tệp nếu thứ tự chọn khác mong muốn.
+Giao diện React giữ [bố cục ba camera](https://github.com/duy12i1i7/sar-system/blob/1b176278/ground-station/dashboard/src/App.jsx) của sar-system. GROUND STATION CAM hiển thị lại một trong ba nguồn.
 
 ## Phạm vi dữ liệu
 
@@ -30,6 +29,6 @@ python app.py
 
 Dùng ./build.ps1 để đóng gói, cần Internet khi build. CI dùng MSVC, máy cá nhân dùng Zig. Mã giao diện ở dashboard/app.jsx, bản CSS gốc ở dashboard/index.css và CSS bổ sung ở dashboard/local.css. Dashboard không cần kết nối Internet lúc chạy.
 
-Quy trình Windows khởi động SAR.exe và kiểm tra cửa sổ, sau đó dùng Playwright với Edge và thư mục đã giải nén để kiểm tra cả hai bố cục, radar, kết quả YOLO, đổi tệp, phát lại và phục hồi sau lỗi. test_station.py tạo ba video WebM thử từ ảnh bus.jpg của Ultralytics, không phân phối kèm video.
+Quy trình Windows khởi động SAR.exe và kiểm tra cửa sổ, sau đó dùng Playwright với Edge và thư mục đã giải nén để kiểm tra phát tự động, radar, YOLO, lặp video và tự phục hồi khi bổ sung tệp thiếu. test_station.py tạo ba video MP4 thử từ ảnh bus.jpg của Ultralytics, không phân phối kèm video.
 
 [YOLO26n](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt) được xuất bằng ultralytics 8.4.50, torch 2.8.0 CPU, onnx 1.20.1 với YOLO("yolo26n.pt").export(format="onnx", imgsz=512, simplify=False, opset=17, device="cpu"). Mã ứng dụng và mô hình theo GNU AGPL-3.0. Thư viện và phông chữ giữ giấy phép riêng, xem dashboard/dist/NOTICE.txt.
