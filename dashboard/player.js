@@ -5,17 +5,57 @@ export const feeds = [0,1,2].map(id => {
   video.loop = true
   video.playsInline = true
   const feed = {id,video,name:(id+1)+'.mp4',generation:0,result:null,error:''}
-  video.onerror = () => {
-    feed.error='Không đọc được videos/'+feed.name+' · Dùng MP4 H.264'
-    feed.result=null
+  video.onerror = () => fallback(feed)
+  video.onloadedmetadata = () => {
+    if (!video.videoWidth) fallback(feed) // Audio track only.
   }
   return feed
 })
 
+async function fallback(feed) {
+  if(feed.converting || feed.error) return
+  feed.result=null
+  if(feed.compatible) {
+    feed.error='Không phát được bản H.264. Kiểm tra Edge hoặc Chrome.'
+    return
+  }
+  feed.converting=true
+  feed.generation++
+  feed.video.pause()
+  feed.video.removeAttribute('src')
+  feed.video.load()
+  feed.message='Đang chuẩn bị bản H.264…'
+  try {
+    while(true) {
+      const resp=await fetch('convert/'+feed.name,{method:'POST',signal:AbortSignal.timeout(8000)})
+      if(!resp.ok) throw Error('convert')
+      const info=await resp.json()
+      if(info.state==='ready') {
+        feed.compatible=true
+        feed.converting=false
+        feed.message=''
+        feed.video.src=info.url
+        play(feed)
+        return
+      }
+      if(info.state==='missing' || info.state==='error'){
+        feed.error=info.state==='missing'?'Chờ tệp videos/'+feed.name:'Không đọc được '+feed.name+' · Kiểm tra tệp và dung lượng ổ đĩa'
+        return
+      }
+      feed.message=info.state==='waiting'?'Đang đợi chuyển H.264…':'Đang chuyển H.264 · đã xử lý '+info.seconds+' giây video'
+      await new Promise(resolve=>setTimeout(resolve,1000))
+    }
+  }catch {
+    feed.error='Không kết nối được bộ chuyển video'
+  }finally {
+    feed.converting=false
+  }
+}
+
 let paused = false
 function play(feed) {
   if(!paused && feed.video.src && !feed.error) feed.video.play().catch(e=>{
-    if(e.name!=='AbortError') feed.error='Không phát được videos/'+feed.name+' · Dùng MP4 H.264'
+    if(e.name!=='AbortError') fallback(feed)
   })
 }
 
@@ -34,6 +74,8 @@ async function open(feed) {
     feed.generation++
     feed.error=''
     feed.result=null
+    feed.compatible=false
+    feed.message=""
     feed.video.src=feed.name
     play(feed)
   } catch {
@@ -52,7 +94,7 @@ const ctx=frame.getContext('2d',{willReadFrequently:true})
 async function detect(feed) {
   const {video:v,generation}=feed
   const at=v.currentTime
-  if(v.readyState<2 || v.seeking || feed.error || feed.result?.at===at) return
+  if(!v.videoWidth || feed.converting || v.readyState<2 || v.seeking || feed.error || feed.result?.at===at) return
   const scale=512/Math.max(v.videoWidth,v.videoHeight)
   const w=Math.max(1,Math.round(v.videoWidth*scale)),h=Math.max(1,Math.round(v.videoHeight*scale))
   const x=Math.floor((512-w)/2),y=Math.floor((512-h)/2)
@@ -86,7 +128,7 @@ export function start(refresh) {
   let stopped=false, timer
   feeds.forEach(open)
   const retry=setInterval(()=>{
-    for(const f of feeds) if(f.error) open(f)
+    for(const f of feeds) if(f.error && !f.converting && !f.compatible) open(f)
   },4000)
   const ping=()=>fetch('ping',{method:'POST'}).catch(()=>refresh(true))
   const close=()=>navigator.sendBeacon('closed','')

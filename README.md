@@ -1,10 +1,12 @@
 # SAR Windows · 3 CAM
 
-1. Tải **SAR-3CAM** từ [GitHub Actions](https://github.com/duy12i1i7/sar-windows/actions/workflows/windows.yml) và giải nén một lần.
+1. Tải [SAR-3CAM.zip](https://github.com/duy12i1i7/sar-windows/releases/latest/download/SAR-3CAM.zip) và giải nén vào thư mục mới.
 2. Chép ba video vào thư mục **videos** cạnh **SAR.exe**, đặt tên **1.mp4**, **2.mp4**, **3.mp4** lần lượt cho D1, D2, D3.
 3. Nhấp đúp **SAR.exe**. Ứng dụng tự phát, nhận diện người bằng YOLO26n và tự lặp từng video.
 
-Dùng MP4 H.264 trên Windows 10/11 x64 có Edge hoặc Chrome. Giữ nguyên thư mục runtime. Không cần cài Python, Node.js hay GPU. Ứng dụng chưa ký số.
+Dùng MP4 H.264 hoặc H.265 trên Windows 10/11 x64 có Edge hoặc Chrome. Giữ nguyên thư mục runtime. Không cần cài Python, Node.js hay GPU. Ứng dụng chưa ký số.
+
+Nếu trình duyệt không đọc được video, ứng dụng dùng FFmpeg đi kèm để tạo bản H.264 tắt tiếng, tối đa 1280 × 720, trong `%LOCALAPPDATA%\SAR-Windows\H264`. Ô video hiển thị tiến trình và tự phát sau khi chuyển xong. Lần đầu có thể cần vài phút và dung lượng đĩa trống, nhất là với phim 4K. Tệp gốc được giữ nguyên. Có thể xóa bản lưu trong thư mục H264 khi đã đóng ứng dụng.
 
 Nếu thiếu tệp, ô tương ứng chờ và tự thử lại sau mỗi 4 giây. Các video còn lại vẫn chạy. Đóng ứng dụng trước khi thay video đang phát. Nhấn Space để tạm dừng hoặc tiếp tục. Các video tắt tiếng và phát theo tốc độ riêng.
 

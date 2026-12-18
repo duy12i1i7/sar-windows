@@ -2,7 +2,7 @@ name: Windows portable
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/windows.yml', 'dashboard/**', '*.py', '*.c', '*.ps1', '*.onnx', 'requirements.txt']
+    paths: ['.github/workflows/windows.yml', 'dashboard/**', 'verify/**', '*.py', '*.c', '*.ps1', '*.onnx', 'requirements.txt']
 permissions:
   contents: read
 concurrency:
@@ -23,13 +23,16 @@ jobs:
       - name: Package and smoke test
         shell: pwsh
         run: ./build.ps1
-      - name: Verify automatic three-camera playback in Edge
+      - name: Generate H.264 and HEVC fixtures and launch SAR.exe
         shell: pwsh
         run: |
           python -m zipfile -e SAR-Windows-x64.zip check
-          python -m pip install imageio-ffmpeg==0.6.0
-          python test_station.py
-          if ($LASTEXITCODE) { throw 'Fixture creation failed' }
+          curl.exe -fsSL --retry 3 https://raw.githubusercontent.com/ultralytics/ultralytics/main/ultralytics/assets/bus.jpg -o bus.jpg
+          foreach ($mode in 'mixed','hevc','h264') {
+            python verify/videos.py $mode
+            if ($LASTEXITCODE) { throw 'Fixture creation failed' }
+          }
+          Copy-Item samples/mixed/*.mp4 check/win/videos/
           $launcher = Start-Process ./check/win/SAR.exe -PassThru
           $launcher.WaitForExit()
           if ($launcher.ExitCode) { throw 'Launcher failed' }
@@ -39,10 +42,13 @@ jobs:
             Start-Sleep -Seconds 1
           }
           if (!$window) { throw 'Dashboard did not open' }
+          Write-Host 'PASS: SAR.exe window'
           $window | ForEach-Object { $_.CloseMainWindow() }
-          node dashboard/test.cjs check/win/runtime/python.exe check/win/runtime
-          if ($LASTEXITCODE) { throw 'Video test failed' }
-          python -m zipfile -e SAR-Windows-x64.zip release
+          Start-Sleep -Seconds 7
+      - name: Test original clips, mixed clips and forced fallback in Edge
+        run: node verify/test.cjs
+      - name: Extract clean package
+        run: python -m zipfile -e SAR-Windows-x64.zip release
       - uses: actions/upload-artifact@v4
         with:
           name: SAR-3CAM

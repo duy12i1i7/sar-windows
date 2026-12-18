@@ -23,7 +23,7 @@ assert (out/'SAR.exe').is_file()
 (out/'videos').mkdir(exist_ok=True)
 (out/'videos'/'README.txt').write_text(
     'Chép 1.mp4, 2.mp4 và 3.mp4 vào đây. Sau đó mở SAR.exe.', encoding='utf-8-sig')
-for name in ('app.py','engine.py','yolo26n.onnx','README.md','LICENSE'):
+for name in ('app.py','compat.py','engine.py','yolo26n.onnx','README.md','LICENSE'):
     shutil.copy(src/name, runtime)
 (runtime/'source').mkdir(exist_ok=True)
 for name in ('launcher.c','pack.py','build.ps1','requirements.txt','test_station.py'):

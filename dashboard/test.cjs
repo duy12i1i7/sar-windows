@@ -34,8 +34,19 @@ async function check() {
     assert.equal(await page.locator('video').count(),3)
     await count(3)
     await page.waitForFunction(()=>Array.from(document.querySelectorAll('video')).every(
-      (v,i)=>v.currentTime>.15 && v.loop && v.muted && !v.paused && v.src.endsWith('/'+(i+1)+'.mp4')))
+      (v,i)=>v.currentTime>.15 && v.loop && v.muted && !v.paused && (v.src.endsWith('/'+(i+1)+'.mp4') || v.src.includes('/cache/'))))
     await page.waitForSelector('.radar-dot')
+    // Check that the bundled converter works even on hosts with native HEVC.
+    let conversion
+    for(let i=0;i<30;i++){
+      conversion=await page.evaluate(async()=> (await fetch('convert/2.mp4',{method:'POST'})).json())
+      if(conversion.state==='ready' || conversion.state==='error') break
+      await new Promise(r=>setTimeout(r,500))
+    }
+    assert.equal(conversion.state,'ready')
+    const sample=await page.request.get(url+conversion.url,{headers:{Range:'bytes=0-39'}})
+    assert.equal(sample.status(),206)
+    assert.ok((await sample.body()).includes('ftyp'))
     await snap('three')
     await page.keyboard.press('Space')
     await page.waitForFunction(()=>Array.from(document.querySelectorAll('video')).every(v=>v.paused))
