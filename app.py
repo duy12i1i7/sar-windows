@@ -19,11 +19,11 @@ def report(kind, value, tb):
 
 
 sys.excepthook = report
+from engine import Station
 from PyQt5.QtCore import Qt, QTimer, QRectF
 from PyQt5.QtGui import QImage, QPainter, QColor, QPen, QFont
 from PyQt5.QtWidgets import (QApplication, QWidget, QFrame, QVBoxLayout, QHBoxLayout,
                              QPushButton, QLabel, QFileDialog, QCheckBox, QMessageBox)
-from engine import Station
 
 STYLE = """
 QWidget { background:#0f1115; color:#ecf0f6; font: 10pt 'Segoe UI'; }

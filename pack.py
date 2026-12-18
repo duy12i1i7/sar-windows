@@ -13,17 +13,19 @@ with ZipFile('python.zip') as z:
 for wheel in Path('wheels').glob('*.whl'):
     with ZipFile(wheel) as z:
         for name in z.namelist():
+            if wheel.name.startswith('msvc_runtime') and name.endswith('.dll'):
+                if '/Scripts/' in name:
+                    (runtime / Path(name).name).write_bytes(z.read(name))
+                continue
             if name.startswith('PyQt5/Qt5/') and not (
                 name.endswith(('/Qt5Core.dll','/Qt5Gui.dll','/Qt5Widgets.dll','/qwindows.dll'))
-                or '/msvcp' in name or '/concrt' in name):
+                ):
                 continue
             if name.startswith('PyQt5/') and name.endswith('.pyd') and not name.startswith(
                     ('PyQt5/QtCore.', 'PyQt5/QtGui.', 'PyQt5/QtWidgets.', 'PyQt5/sip.')):
                 continue
             if '/tests/' not in name:
                 z.extract(name, runtime)
-for dll in (runtime/'PyQt5/Qt5/bin').glob('*140*.dll'):
-    shutil.copy(dll, runtime)
 for name in ('app.py','engine.py','yolo26n.onnx','README.md','LICENSE'):
     if (src/name).exists():
         shutil.copy(src/name, out)

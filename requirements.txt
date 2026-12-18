@@ -9,3 +9,4 @@ coloredlogs==15.0.1
 humanfriendly==10.1
 flatbuffers==26.12.11
 protobuf==7.37.0
+msvc-runtime==14.51.36231 ; sys_platform == 'win32'

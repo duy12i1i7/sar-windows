@@ -3,9 +3,9 @@ import threading
 import time
 from pathlib import Path
 
+import onnxruntime as ort
 import cv2
 import numpy as np
-import onnxruntime as ort
 
 cv2.setNumThreads(1)
 
