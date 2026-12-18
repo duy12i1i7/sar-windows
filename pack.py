@@ -17,13 +17,6 @@ for wheel in Path('wheels').glob('*.whl'):
                 if '/Scripts/' in name:
                     (runtime / Path(name).name).write_bytes(z.read(name))
                 continue
-            if name.startswith('PyQt5/Qt5/') and not (
-                name.endswith(('/Qt5Core.dll','/Qt5Gui.dll','/Qt5Widgets.dll','/qwindows.dll'))
-                ):
-                continue
-            if name.startswith('PyQt5/') and name.endswith('.pyd') and not name.startswith(
-                    ('PyQt5/QtCore.', 'PyQt5/QtGui.', 'PyQt5/QtWidgets.', 'PyQt5/sip.')):
-                continue
             if '/tests/' not in name:
                 z.extract(name, runtime)
 for name in ('app.py','engine.py','yolo26n.onnx','README.md','LICENSE'):
@@ -34,3 +27,7 @@ for name in ('app.py','engine.py','yolo26n.onnx','README.md','LICENSE','SAR.exe'
 (out/'source').mkdir(exist_ok=True)
 for name in ('launcher.c','pack.py','build.ps1','requirements.txt','test_station.py'):
     shutil.copy(src/name, out/'source')
+
+shutil.copytree(src/'dashboard'/'dist', out/'dashboard'/'dist')
+shutil.copytree(src/'dashboard', out/'source'/'dashboard',
+                ignore=shutil.ignore_patterns('dist','node_modules'))

@@ -2,9 +2,12 @@ name: Windows portable
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/windows.yml', '*.py', '*.c', '*.ps1', '*.onnx', 'requirements.txt']
+    paths: ['.github/workflows/windows.yml', 'dashboard/**', '*.py', '*.c', '*.ps1', '*.onnx', 'requirements.txt']
 permissions:
   contents: read
+concurrency:
+  group: sar-windows-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: windows-latest
@@ -14,28 +17,38 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Package and smoke test
         shell: pwsh
         run: ./build.ps1
-      - name: Check extracted Windows build
+      - name: Verify native launch and both React layouts in Edge
         shell: pwsh
         run: |
           python -m zipfile -e SAR-Windows-x64.zip check
-          cd check/win
-          Invoke-WebRequest https://raw.githubusercontent.com/ultralytics/ultralytics/main/ultralytics/assets/bus.jpg -OutFile bus.jpg
-          Copy-Item source/test_station.py .
-          $env:QT_QPA_PLATFORM = 'windows'
-          $app = Start-Process ./SAR.exe -PassThru
-          $app.WaitForExit()
-          if ($app.ExitCode) { throw 'Launcher failed' }
-          Start-Sleep -Seconds 6
-          $window = Get-Process pythonw -ErrorAction Stop | Where-Object MainWindowTitle -like 'SAR*Trạm*'
+          python -m pip install imageio-ffmpeg==0.6.0
+          python test_station.py
+          if ($LASTEXITCODE) { throw 'Fixture creation failed' }
+          $launcher = Start-Process ./check/win/SAR.exe -PassThru
+          $launcher.WaitForExit()
+          if ($launcher.ExitCode) { throw 'Launcher failed' }
+          foreach ($i in 1..30) {
+            $window = Get-Process msedge,chrome -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like '*SAR*Trạm*'
+            if ($window) { break }
+            Start-Sleep -Seconds 1
+          }
           if (!$window) { throw 'Dashboard did not open' }
-          $window.CloseMainWindow()
-          ./runtime/python.exe -X utf8 -u test_station.py bus.jpg
+          $window | ForEach-Object { $_.CloseMainWindow() }
+          node dashboard/test.cjs check/win/runtime/python.exe check/win videos
           if ($LASTEXITCODE) { throw 'Video test failed' }
       - uses: actions/upload-artifact@v4
         with:
-          name: SAR-Windows-x64
+          name: SAR-Windows-React
           path: SAR-Windows-x64.zip
           compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Dashboard-previews
+          path: '*.png'

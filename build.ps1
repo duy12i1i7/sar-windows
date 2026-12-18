@@ -3,6 +3,13 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory -Path $work | Out-Null
 Push-Location $work
 try {
+    Push-Location "$PSScriptRoot\dashboard"
+    try {
+        npm.cmd ci --no-audit --no-fund
+        if ($LASTEXITCODE) { throw "npm ci failed" }
+        npm.cmd run build
+        if ($LASTEXITCODE) { throw "Dashboard build failed" }
+    } finally { Pop-Location }
     python -m venv env
     if ($LASTEXITCODE) { throw "Python 3.12 x64 required" }
     $py = Join-Path $work 'env\Scripts\python.exe'
@@ -31,8 +38,8 @@ try {
     Write-Host "Installing portable runtime"
     & $py "$PSScriptRoot\pack.py"
     if ($LASTEXITCODE) { throw "Packaging failed" }
-    Write-Host "Checking Qt, OpenCV and YOLO26n"
-    & .\win\runtime\python.exe -c "from app import QApplication,Dashboard; a=QApplication([]); w=Dashboard(); w.close(); from engine import Detector; Detector()"
+    Write-Host "Checking browser and YOLO26n"
+    & .\win\runtime\python.exe -c "from app import browser,Detector; print(browser()); Detector()"
     if ($LASTEXITCODE) { throw "Smoke test failed" }
     Write-Host "Compressing portable package"
     & $py -m zipfile -c "$PSScriptRoot\SAR-Windows-x64.zip" win

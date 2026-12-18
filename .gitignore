@@ -6,3 +6,9 @@ build/
 *.spec
 preview.png
 SAR-Windows-x64.zip
+node_modules/
+three.png
+two.png
+wide.png
+videos/
+bus.jpg
