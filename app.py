@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from engine import Detector
+from compat import Copies
 
 ROOT = Path(__file__).resolve().parent
 
@@ -106,6 +107,16 @@ class Handler(BaseHTTPRequestHandler):
                 or not self.path.startswith(self.server.prefix)):
             return self.send_error(403)
         route = self.path[len(self.server.prefix):]
+        if re.fullmatch(r'convert/[123]\.mp4', route):
+            original = self.server.videos.get(self.server.prefix + route[8:])
+            if original is None:
+                return self.send_error(404)
+            status = self.server.copies.request(original)
+            if status['state'] == 'ready':
+                filename = status['key'] + '.mp4'
+                self.server.videos[self.server.prefix+'cache/'+filename] = self.server.copies.root/filename
+                status['url'] = 'cache/'+filename
+            return self.respond(json.dumps(status).encode(), 'application/json')
         if route == 'closed':
             self.server.last = time.monotonic() - 85
             return self.respond(b'ok', 'text/plain')
@@ -146,6 +157,7 @@ def main():
         for filename, mime in [('index.html','text/html'), ('app.js','text/javascript'), ('app.css','text/css')]:
             route = server.prefix + ('' if filename == 'index.html' else filename)
             server.assets[route] = ((ROOT/'dashboard/dist'/filename).read_bytes(), mime + '; charset=utf-8')
+        server.copies = Copies()
         server.detect = Detector()
         url = 'http://' + server.host + server.prefix
         if '--test-server' in sys.argv:
@@ -158,6 +170,7 @@ def main():
         server.last = time.monotonic()
         while time.monotonic() - server.last < 90:
             server.handle_request()
+        server.copies.stop.set()
 
 
 if __name__ == '__main__':

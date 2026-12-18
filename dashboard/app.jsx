@@ -109,7 +109,7 @@ function SysRow({ icon, label, ok, text }) {
   );
 }
 
-const didLoad = f => f.video.readyState>=2 && !f.error
+const didLoad = f => f.video.readyState>=2 && f.video.videoWidth>0 && !f.error && !f.converting
 const stamp = t => [Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
 function Source({index,setIndex,count,label}){
   return <select aria-label={label} value={index} onChange={e=>setIndex(+e.target.value)}>
@@ -129,7 +129,7 @@ function Camera({id,title,crosshair}){
     <div className="panel-header floating">{title}</div>
     <div className="video-container" ref={ref}/>
     {ready && crosshair && <div className="crosshair"/>}
-    {!ready && <div className="empty">{feed.error || "Đang mở videos/"+feed.name}</div>}
+    {!ready && <div className="empty">{feed.error || feed.message || "Đang mở videos/"+feed.name}</div>}
     {ready && <div className="timeline"><span>{feed.name}</span>{stamp(feed.video.currentTime)} / {stamp(feed.video.duration)}</div>}
   </div>
 }
@@ -161,7 +161,7 @@ function GroundStation(){
   useEffect(()=>{
     const canvas=ref.current, v=feeds[index].video
     const draw=()=>{
-      if(v.readyState<2) return
+      if(!v.videoWidth || v.readyState<2) return
       const w=480,h=Math.round(w*v.videoHeight/v.videoWidth)
       if(canvas.width!==w || canvas.height!==h){canvas.width=w; canvas.height=h}
       canvas.getContext('2d').drawImage(v,0,0,w,h)

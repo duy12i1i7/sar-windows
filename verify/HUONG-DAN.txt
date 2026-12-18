@@ -1,0 +1,13 @@
+SAR 3 CAM – cập nhật H.265 cho Windows x64, bản 1.0.0
+
+Đóng SAR. Chép thư mục runtime trong gói này vào thư mục có SAR.exe.
+Chọn ghi đè tệp trùng tên. Giữ lại các tệp khác trong runtime.
+Không xóa thư mục runtime cũ. Gói cập nhật không chứa SAR.exe hay video.
+Mở lại SAR.exe. Nếu trình duyệt không phát được video, hãy chờ ứng dụng
+chuyển sang H.264. Tệp gốc không bị thay đổi.
+Các bản chuyển nằm ở %LOCALAPPDATA%\SAR-Windows\H264.
+
+FFmpeg 7.1 đi kèm imageio-ffmpeg 0.6.0, bản Windows 64-bit.
+https://github.com/imageio/imageio-ffmpeg
+https://ffmpeg.org/releases/ffmpeg-7.1.tar.xz
+https://www.gyan.dev/ffmpeg/builds/

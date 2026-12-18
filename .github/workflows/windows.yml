@@ -1,17 +1,13 @@
-name: Windows portable
+name: Windows HEVC patch verification
 on:
-  workflow_dispatch:
   push:
-    paths: ['.github/workflows/windows.yml', 'dashboard/**', '*.py', '*.c', '*.ps1', '*.onnx', 'requirements.txt']
+    branches: [test/windows-hevc-v1]
 permissions:
   contents: read
-concurrency:
-  group: sar-windows-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  build:
+  verify:
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,16 +16,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Package and smoke test
-        shell: pwsh
-        run: ./build.ps1
-      - name: Verify automatic three-camera playback in Edge
+      - name: Reproduce v1.0.0 with the exact patch files
         shell: pwsh
         run: |
-          python -m zipfile -e SAR-Windows-x64.zip check
-          python -m pip install imageio-ffmpeg==0.6.0
-          python test_station.py
-          if ($LASTEXITCODE) { throw 'Fixture creation failed' }
+          git -c core.autocrlf=false checkout-index -a -f
+          curl.exe --retry 3 -fsSL https://github.com/duy12i1i7/sar-windows/releases/download/v1.0.0/SAR-3CAM.zip -o base.zip
+          if ((Get-FileHash base.zip).Hash -ne '81b0a5e6c88c04030fca147331276388f531d0e1cd4f50a6b975d6bacfdc15f2') { throw 'Wrong base' }
+          python -m zipfile -e base.zip check/win
+          python -m pip download --no-deps --only-binary=:all: -d wheels imageio-ffmpeg==0.6.0
+          npm.cmd --prefix dashboard ci --no-fund --no-audit
+          npm.cmd --prefix dashboard run build
+          python verify/setup_test.py
+          if ($LASTEXITCODE) { throw 'Patch verification failed' }
+      - name: Generate H.264 and HEVC fixtures and launch SAR.exe
+        shell: pwsh
+        run: |
+          curl.exe -fsSL --retry 3 https://raw.githubusercontent.com/ultralytics/ultralytics/main/ultralytics/assets/bus.jpg -o bus.jpg
+          foreach ($mode in 'mixed','hevc','h264') {
+            python verify/videos.py $mode
+            if ($LASTEXITCODE) { throw 'Fixture creation failed' }
+          }
+          Copy-Item samples/mixed/*.mp4 check/win/videos/
           $launcher = Start-Process ./check/win/SAR.exe -PassThru
           $launcher.WaitForExit()
           if ($launcher.ExitCode) { throw 'Launcher failed' }
@@ -39,17 +46,13 @@ jobs:
             Start-Sleep -Seconds 1
           }
           if (!$window) { throw 'Dashboard did not open' }
+          Write-Host 'PASS: SAR.exe window'
           $window | ForEach-Object { $_.CloseMainWindow() }
-          node dashboard/test.cjs check/win/runtime/python.exe check/win/runtime
-          if ($LASTEXITCODE) { throw 'Video test failed' }
-          python -m zipfile -e SAR-Windows-x64.zip release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SAR-3CAM
-          path: release/win/
-          compression-level: 6
+          Start-Sleep -Seconds 7
+      - name: Test original clips, mixed clips and forced fallback in Edge
+        run: node verify/test.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Dashboard-previews
+          name: windows-test-screenshots
           path: '*.png'
