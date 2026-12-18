@@ -11,7 +11,7 @@ if plugins.exists():
 
 def report(kind, value, tb):
     error = ''.join(traceback.format_exception(kind, value, tb))
-    if sys.platform == 'win32':
+    if sys.platform == 'win32' and sys.stderr is None:
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, error, 'SAR • Lỗi ứng dụng', 16)
     else:

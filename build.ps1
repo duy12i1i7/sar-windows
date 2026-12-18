@@ -13,12 +13,16 @@ try {
     & $py -m pip download --only-binary=:all: --no-deps -r "$PSScriptRoot\requirements.txt" -d wheels
     if ($LASTEXITCODE) { throw "Wheel download failed" }
     mkdir win | Out-Null
+    Write-Host 'Compiling SAR.exe'
     & $py -m ziglang cc -target x86_64-windows-gnu -Os -s '-Wl,--subsystem,windows' "$PSScriptRoot\launcher.c" -o win/SAR.exe
     if ($LASTEXITCODE) { throw "Compile failed" }
+    Write-Host "Installing portable runtime"
     & $py "$PSScriptRoot\pack.py"
     if ($LASTEXITCODE) { throw "Packaging failed" }
+    Write-Host "Checking Qt, OpenCV and YOLO26n"
     & .\win\runtime\python.exe -c "from app import QApplication,Dashboard; a=QApplication([]); w=Dashboard(); w.close(); from engine import Detector; Detector()"
     if ($LASTEXITCODE) { throw "Smoke test failed" }
+    Write-Host "Compressing portable package"
     & $py -m zipfile -c "$PSScriptRoot\SAR-Windows-x64.zip" win
     if ($LASTEXITCODE) { throw "Zip failed" }
 } finally { Pop-Location }
