@@ -6,7 +6,8 @@ import sys
 import time
 import tempfile
 from pathlib import Path
-os.environ['QT_QPA_PLATFORM'] = 'offscreen'
+if sys.platform != 'win32':
+    os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from app import QApplication, Dashboard
 import cv2
 import numpy as np
