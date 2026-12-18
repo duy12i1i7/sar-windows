@@ -24,6 +24,7 @@ jobs:
           cd check/win
           Invoke-WebRequest https://raw.githubusercontent.com/ultralytics/ultralytics/main/ultralytics/assets/bus.jpg -OutFile bus.jpg
           Copy-Item source/test_station.py .
+          $env:QT_QPA_PLATFORM = 'windows'
           ./runtime/python.exe test_station.py bus.jpg
           if ($LASTEXITCODE) { throw 'Video test failed' }
           $app = Start-Process ./SAR.exe -PassThru
