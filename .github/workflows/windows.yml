@@ -20,13 +20,11 @@ jobs:
       - name: Check extracted Windows build
         shell: pwsh
         run: |
-          Expand-Archive SAR-Windows-x64.zip -DestinationPath check
+          python -m zipfile -e SAR-Windows-x64.zip check
           cd check/win
           Invoke-WebRequest https://raw.githubusercontent.com/ultralytics/ultralytics/main/ultralytics/assets/bus.jpg -OutFile bus.jpg
           Copy-Item source/test_station.py .
           $env:QT_QPA_PLATFORM = 'windows'
-          ./runtime/python.exe test_station.py bus.jpg
-          if ($LASTEXITCODE) { throw 'Video test failed' }
           $app = Start-Process ./SAR.exe -PassThru
           $app.WaitForExit()
           if ($app.ExitCode) { throw 'Launcher failed' }
@@ -34,6 +32,8 @@ jobs:
           $window = Get-Process pythonw -ErrorAction Stop | Where-Object MainWindowTitle -like 'SAR*Trạm*'
           if (!$window) { throw 'Dashboard did not open' }
           $window.CloseMainWindow()
+          ./runtime/python.exe -X utf8 -u test_station.py bus.jpg
+          if ($LASTEXITCODE) { throw 'Video test failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: SAR-Windows-x64
