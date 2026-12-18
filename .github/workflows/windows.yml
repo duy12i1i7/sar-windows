@@ -1,0 +1,40 @@
+name: Windows portable
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/windows.yml', '*.py', '*.c', '*.ps1', '*.onnx', 'requirements.txt']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Package and smoke test
+        shell: pwsh
+        run: ./build.ps1
+      - name: Check extracted Windows build
+        shell: pwsh
+        run: |
+          Expand-Archive SAR-Windows-x64.zip -DestinationPath check
+          cd check/win
+          Invoke-WebRequest https://raw.githubusercontent.com/ultralytics/ultralytics/main/ultralytics/assets/bus.jpg -OutFile bus.jpg
+          Copy-Item source/test_station.py .
+          ./runtime/python.exe test_station.py bus.jpg
+          if ($LASTEXITCODE) { throw 'Video test failed' }
+          $app = Start-Process ./SAR.exe -PassThru
+          $app.WaitForExit()
+          if ($app.ExitCode) { throw 'Launcher failed' }
+          Start-Sleep -Seconds 6
+          $window = Get-Process pythonw -ErrorAction Stop | Where-Object MainWindowTitle -like 'SAR*Trạm*'
+          if (!$window) { throw 'Dashboard did not open' }
+          $window.CloseMainWindow()
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SAR-Windows-x64
+          path: SAR-Windows-x64.zip
+          compression-level: 0
